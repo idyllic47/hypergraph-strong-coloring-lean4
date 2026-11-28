@@ -1,0 +1,364 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,amsthm,booktabs,array,longtable,xcolor}
+\usepackage[margin=1.06in]{geometry}
+\usepackage[colorlinks=true,linkcolor=teal,citecolor=teal,urlcolor=teal]{hyperref}
+\hypersetup{
+  pdfauthor={idyllic47},
+  pdftitle={Single-Exponential Bounds and Seven-Color Regimes for Strong Colorings of Intersecting Hypergraphs}
+}
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}{Lemma}[section]
+\newcommand{\id}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\cG}{\mathcal{G}}
+\newcommand{\cH}{\mathcal{H}}
+\title{Single-Exponential Bounds and Seven-Color Regimes for Strong Colorings of Intersecting Hypergraphs}
+\author{idyllic47}
+\date{November 28, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+A vertex coloring of a hypergraph $\cH$ is $c$-strong if every edge $e\in\cH$ receives at least $\min(c,|e|)$ distinct colors. Let $\chi(t,c)$ be the minimum number of colors sufficient to $c$-strong color every finite $t$-intersecting hypergraph. Blais, Weinstein, and Yoshida asked whether $\chi(t,t+1)$ is finite, and Hendrey, Illingworth, Kam\v{c}ev, and Tan proved finiteness with a superexponential bound, posing as Problem~5.1 to improve the upper bound on $\chi(c-1,c)$ to an exponential, polynomial, or linear function of $c$.
+
+Using finite integer-weighted biased product measures, left-shifting, first-hitting reflection, and cross-intersecting density recovery during unshifting, we prove a self-contained simultaneous core theorem: for every finite $t$-intersecting upset $\cF$ on $n$ vertices ($t\ge 1$), there is a single vertex set $J$ of size at most $t$ such that $\mu_p(\{X\in\cF : |X\cap J|<t\})\le 6(t+2)p^{t+1}$ for all $0<p\le \frac{1}{8(t+2)}$. Combining this core theorem with finite palette counting yields the single-exponential bound
+\[\chi(t,t+1)\le t+1+\left\lceil\frac{12t(t+2)t^t}{t!}\right\rceil\le t+1+12t(t+2)4^t=2^{O(t)}.\]
+For the first open exact case $t=3$, a sharpened rational unshift bootstrap gives $7\le\chi(3,4)\le 91$. On the exact seven-color side, we establish an ordered transversal deletion inequality $\chi_{t+1}(\cH)\le\tau_j(\cH)+\chi(t-j,t-j+1)$, formalize Colucci and Gy\'arf\'as's five-color theorem $\chi(2,3)=5$, prove a direct borrow-one-color theorem for $\tau_2(\cH)\le 5$, and verify multi-anchor local certificate trees proving $\chi_4(\cH)\le 7$ whenever either $n\le 23$ or every edge contains an edge of size at most $10$. Both uniform bounds are sharp via $\binom{[9]}{6}$. All mathematical results are verified in Lean~4.36.0 using only its bundled standard library and zero custom axioms.
+\end{abstract}
+\noindent\textit{MSC 2020.} Primary 05C65. Secondary 05D05, 05C15, 68V20.\\
+\textit{Keywords.} $t$-intersecting hypergraphs, $c$-strong coloring, semi-strong coloring, shifting, biased product measure, formal verification.
+
+\section{Introduction and main results}
+Let $\cH$ be a hypergraph on a finite ground set $V$ of $n$ vertices. A coloring $c:V\to[k]$ is called \emph{$r$-strong} (or \emph{semi-strong} for parameter $r$) if every edge $e\in\cH$ receives at least $\min(r,|e|)$ distinct colors. Write $\chi_r(\cH)$ for the least $k$ admitting an $r$-strong $k$-coloring. A hypergraph $\cH$ is \emph{$t$-intersecting} if $|e\cap f|\ge t$ for all $e,f\in\cH$, including $e=f$ (so every edge has size at least $t$). Denote by $\chi(t,r)$ the supremum of $\chi_r(\cH)$ over all finite $t$-intersecting hypergraphs $\cH$.
+
+Blais, Weinstein, and Yoshida~\cite{BWY} initiated the systematic study of $\chi(t,r)$. They proved that $\chi(t,r)$ is finite whenever $t\ge r$ and infinite whenever $t\le r-2$, leaving open the critical boundary $t=r-1$. They also proved the lower bound $\chi(t,t+1)\ge 2t+1$ via $\binom{[3t]}{2t}$ and raised the question of exact values at the boundary. For $t=1$, it is elementary that $\chi(1,2)=3$. For $t=2$, Colucci and Gy\'arf\'as~\cite{CG} proved $\chi(2,3)=5$. For shifted hypergraphs, Chung~\cite{Chu} established boundary upper bounds under left-shift closure. In general, Hendrey, Illingworth, Kam\v{c}ev, and Tan~\cite{HIKT} resolved the finiteness problem by proving $\chi(t,t+1)<\infty$ for all $t\ge 1$. Their proof uses bromeliad decompositions and iterated product colorings, yielding a superexponential bound, and their Section~5 explicitly poses Problem~5.1: improve the upper bound on $\chi(c-1,c)$, and determine whether it can be bounded by an exponential, polynomial, or linear function of $c$. Meanwhile, the exact value $\chi(3,4)=7$ remains the smallest open exact boundary parameter.
+
+In this preliminary paper we establish five theorems addressing both the general boundary growth rate and the specific $t=3$ problem. Throughout, $\mu_p(\cF)=\sum_{X\in\cF}p^{|X|}(1-p)^{n-|X|}$ denotes the $p$-biased product measure on $2^V$, and $\tau_j(\cH)$ denotes the minimum cardinality of a $j$-transversal (a set $T\subseteq V$ satisfying $|e\cap T|\ge j$ for every $e\in\cH$).
+
+\begin{theorem}[Simultaneous biased core]\label{th:core}
+Let $t\ge 1$ and let $\cF\subseteq 2^V$ be a finite $t$-intersecting upset. There exists a single subset $J\subseteq V$ with $|J|\le t$ such that for every rational $p\in(0,\frac{1}{8(t+2)}]$ (and hence by continuity for every real $p$ in that interval),
+\[
+\mu_p\bigl(\{X\in\cF : |X\cap J|<t\}\bigr)\le 6(t+2)p^{t+1}.
+\]
+\end{theorem}
+
+\begin{theorem}[Single-exponential boundary bound]\label{th:exp}
+For every integer $t\ge 1$ and every finite $t$-intersecting hypergraph $\cH$,
+\[
+\chi_{t+1}(\cH)\le t+1+\left\lceil\frac{12t(t+2)t^t}{t!}\right\rceil\le t+1+12t(t+2)4^t.
+\]
+In particular, $\chi(t,t+1)=2^{O(t)}$, answering the exponential-bound question of Problem~5.1 in~\cite{HIKT}.
+\end{theorem}
+
+\begin{theorem}[Explicit bound for $3$-intersecting hypergraphs]\label{th:91}
+Every finite $3$-intersecting hypergraph admits a $4$-strong $91$-coloring. Together with the lower-bound family $\binom{[9]}{6}$, this gives
+\[
+7\le \chi(3,4)\le 91.
+\]
+\end{theorem}
+
+\begin{theorem}[Ordered transversal deletion and structural bounds]\label{th:struct}
+For every finite $t$-intersecting hypergraph $\cH$ and every $1\le j\le t$,
+\[
+\chi_{t+1}(\cH)\le \tau_j(\cH)+\chi(t-j,t-j+1).
+\]
+In particular, combining this inequality with $\chi(2,3)=5$~\cite{CG} and a direct borrow-one-color construction, every finite $3$-intersecting hypergraph $\cH$ satisfies:
+\begin{enumerate}
+\item $\chi_4(\cH)\le 6$ if $\tau_1(\cH)\le 1$ (common vertex);
+\item $\chi_4(\cH)\le 7$ if $\tau_1(\cH)\le 2$ or $\tau_2(\cH)\le 5$;
+\item $\chi_4(\cH)\le 6$ if $\cH$ contains an inclusion-minimal edge $S$ such that $|S\cap e\cap f|\ge 2$ for all $e,f\in\cH$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Sharp seven-color regimes for $t=3$]\label{th:seven}
+Let $\cH$ be a finite $3$-intersecting hypergraph on $n$ vertices. If either
+\begin{enumerate}
+\item every edge of $\cH$ contains an edge of $\cH$ of size at most $10$ (in particular, all edges have size at most $10$, with $n$ unrestricted), or
+\item $n\le 23$ (with arbitrary mixed edge sizes),
+\end{enumerate}
+then $\chi_4(\cH)\le 7$. Both uniform bounds are sharp because $\binom{[9]}{6}$ lies in both classes and satisfies $\chi_4(\binom{[9]}{6})=7$.
+\end{theorem}
+
+\begin{corollary}[Necessary conditions for a counterexample to $\chi(3,4)=7$]\label{cor:frontier}
+Every finite $3$-intersecting hypergraph $\cH$ with $\chi_4(\cH)\ge 8$ must simultaneously satisfy
+\[
+n\ge 24,\qquad \max_{e\text{ inclusion-minimal}}|e|\ge 11,\qquad
+\tau_1(\cH)\ge 3,\qquad \tau_2(\cH)\ge 6,\qquad \tau_3(\cH)\ge 7,
+\]
+and for every inclusion-minimal edge $S\in\cH$ there exist edges $e,f\in\cH$ with $|S\cap e\cap f|\le 1$.
+\end{corollary}
+
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}\toprule
+Class of finite hypergraphs & Bound & Proof method\\\midrule
+All $t$-intersecting ($t\ge 1$) & $\chi(t,t+1)\le 2^{O(t)}$ (Thm.~\ref{th:exp}) & Biased core + palette count\\
+All $3$-intersecting & $7\le\chi(3,4)\le 91$ (Thm.~\ref{th:91}) & $p=3/91$ unshift + $3+88$\\
+$t=3$, $\tau_1\le 1$ or minimal 2-trace & $\chi_4\le 6$ (Thm.~\ref{th:struct}) & $\chi(2,3)\le 5$ + trace / deletion\\
+$t=3$, $\tau_1\le 2$ or $\tau_2\le 5$ & $\chi_4\le 7$ (Thm.~\ref{th:struct}) & Ordered deletion / borrowing\\
+$t=3$, subedges $\le 10$ or $n\le 23$ & $\chi_4\le 7$, sharp (Thm.~\ref{th:seven}) & Kernel-checked anchor trees\\\bottomrule
+\end{tabular}
+\end{center}
+
+We note the relationship between Theorem~\ref{th:core} and the stability literature. Ellis, Keller, and Lifshitz~\cite{EKL} established deep stability and junta theorems for $t$-intersecting families at small $p$ using isoperimetric and Fourier-analytic tools. The proof of Theorem~\ref{th:core} given here is completely elementary and finite: it works directly at rational biases $p=a/b$ with integer weights, requires no Fourier analysis or hypercontractivity, delivers the explicit range $p\le\frac{1}{8(t+2)}$ and explicit constant $6(t+2)$ with a single fixed core $J$ of size at most $t$, and formalizes cleanly in Lean~4 using only the standard library.
+
+\section{Finite biased weights, shifting, and the simultaneous core theorem}
+Fix $n\in\mathbb{N}$ and identify $V$ with $\{0,1,\ldots,n-1\}$. For integers $0\le a\le b$ with $b>0$ and a family $\cF\subseteq 2^V$, define its integer weight
+\[
+W_{a,b}(\cF)=\sum_{X\in\cF} a^{|X|}(b-a)^{n-|X|},
+\]
+so that $\mu_{a/b}(\cF)=W_{a,b}(\cF)/b^n$ and $W_{a,b}(2^V)=b^n$. For any upset $\cF$ (closed under taking supersets), $p\mapsto \mu_p(\cF)$ is nondecreasing on $[0,1]$, proved directly by induction on $n$ after expanding on one coordinate.
+
+\subsection{Cross-intersecting measure suppression}
+Two families $\cG,\mathcal{D}\subseteq 2^W$ are \emph{cross-intersecting} if $A\cap B\neq\varnothing$ for all $A\in\cG$ and $B\in\mathcal{D}$.
+
+\begin{lemma}[Complement coupling and $k$-fold intersection]\label{lem:cross}
+Let $\cG,\mathcal{D}\subseteq 2^W$ be cross-intersecting upsets, let $p\in(0,1)$, and put $d=\mu_p(\cG)$. Then $\mu_{1-p}(\mathcal{D})\le 1-d$. Moreover, for every integer $k\ge 1$ and every $u\in[0,(1-p)^k]$,
+\[
+\mu_u(\mathcal{D})\le (1-d)^k.
+\]
+\end{lemma}
+\begin{proof}
+If $X\sim\mu_p$ on $W$, then $W\setminus X\sim\mu_{1-p}$. Because $\cG$ and $\mathcal{D}$ are cross-intersecting, $X\in\cG$ implies $W\setminus X\notin\mathcal{D}$, so $\mu_{1-p}(\mathcal{D})\le 1-\mu_p(\cG)=1-d$. Now draw $k$ independent sets $Y_1,\ldots,Y_k\sim\mu_{1-p}$ on $W$. Their intersection $Z=Y_1\cap\cdots\cap Y_k$ has distribution $\mu_{(1-p)^k}$. Since $\mathcal{D}$ is an upset, $Z\in\mathcal{D}$ implies $Y_i\in\mathcal{D}$ for every $i\in[k]$, so
+\[
+\mu_{(1-p)^k}(\mathcal{D})\le \prod_{i=1}^k \mu_{1-p}(\mathcal{D})\le (1-d)^k.
+\]
+Monotonicity of $\mu_u(\mathcal{D})$ in $u$ extends the inequality to all $u\le(1-p)^k$.
+\end{proof}
+
+For a subset $B\subseteq V$ and $S\subseteq B$, write $\cF_{B,S}=\{A\subseteq V\setminus B : S\cup A\in\cF\}$ for the section of $\cF$ at trace $S$, and abbreviate $\cF_B=\cF_{B,B}$. If $\cF$ is a $t$-intersecting upset and $|B|=t$, then for every proper subset $S\subsetneq B$, the upsets $\cF_B$ and $\cF_{B,S}$ are cross-intersecting on $V\setminus B$ (because $B\cap S=S$ has size at most $t-1$). In fact, even the union
+\[
+\mathcal{P}_B=\bigcup_{S\subsetneq B}\cF_{B,S}
+\]
+is an upset on $V\setminus B$ that is cross-intersecting with $\cF_B$. Consequently, Lemma~\ref{lem:cross} bounds $\mu_u(\mathcal{P}_B)\le(1-\mu_p(\cF_B))^k$ whenever $u\le(1-p)^k$, and in particular bounds the total missing mass
+\[
+\mu_p(\{X\in\cF : B\not\subseteq X\})=\sum_{S\subsetneq B}p^{|S|}(1-p)^{t-|S|}\mu_p(\cF_{B,S})\le \mu_p(\mathcal{P}_B)\le (1-\mu_p(\cF_B))^k
+\]
+whenever $p\le(1-p)^k$.
+
+\subsection{Left-shifting and the first-hitting reflection bound}
+For $0\le i<j<n$, the standard left-shift $S_{i,j}(\cF)$ replaces each $A\in\cF$ satisfying $j\in A$, $i\notin A$, and $(A\setminus\{j\})\cup\{i\}\notin\cF$ by $(A\setminus\{j\})\cup\{i\}$, leaving all other members unchanged. By standard checks (formalized in \id{Shifting.lean}), $S_{i,j}$ preserves $|A|$ for each member (hence preserves $\mu_p(\cF)$ identically), preserves being an upset, and preserves $t$-intersection. Every strict move strictly decreases $\sum_{A\in\cF}\sum_{x\in A}x$, so iterating shifts terminates at a family $\cF^*$ closed under all left shifts $S_{i,j}$ ($i<j$).
+
+\begin{lemma}[Prefix excess and reflection bound]\label{lem:shift}
+Let $\cF^*\subseteq 2^V$ be a nonempty left-shifted $t$-intersecting family ($t\ge 1$), let $B=\{0,\ldots,t-1\}$, and let $p\in(0,1/2)$. Then
+\[
+\mu_p(\{X\in\cF^* : B\not\subseteq X\})\le p^t\bigl((1-p)^{-t}-1\bigr).
+\]
+\end{lemma}
+\begin{proof}
+Identify $A\in\cF^*$ with its indicator string $x_0x_1\cdots x_{n-1}\in\{0,1\}^n$. Scan $r=0,\ldots,n-1$ and greedily match each $1$ to an unused earlier $0$ whenever one is available. Let $u(r)$ and $z(r)$ denote the numbers of unmatched $1$'s and unused $0$'s among $x_0,\ldots,x_{r-1}$, and put $S(r)=\sum_{m<r}(2x_m-1)=u(r)-z(r)$. Induction on $r$ shows $u(r)=\max_{0\le m\le r}S(m)$: a $0$ decreases $S$ and leaves $u$ unchanged; a $1$ with $z(r)>0$ gets matched while $S(r+1)=u(r)-z(r)+1\le u(r)$; a $1$ with $z(r)=0$ becomes unmatched and raises $S$ to $u(r)+1$. Replacing every matched $1$ by its partner $0$ applies a sequence of disjoint left-shifts, yielding a member $A'\in\cF^*$ whose intersection with $A$ is precisely the set of unmatched $1$'s. Since $\cF^*$ is $t$-intersecting, $u(n)=|A\cap A'|\ge t$, so every $A\in\cF^*$ belongs to the event $\mathcal{H}_{+t}=\{x\in\{0,1\}^n : \max_{0\le r\le n}S_x(r)\ge t\}$.
+
+For $x\in\mathcal{H}_{+t}$, let $\tau(x)$ be the smallest index $r$ with $S_x(r)=t$, and define $\phi(x)$ by complementing the first $\tau(x)$ bits of $x$ and keeping the suffix unchanged. Then $\tau(x)$ is the first hitting time of $-t$ for $\phi(x)$, so $\phi$ bijects $\mathcal{H}_{+t}$ onto $\mathcal{H}_{-t}=\{x : \min_r S_x(r)\le -t\}$. If the prefix of length $\tau(x)$ has $a$ ones and $b$ zeros, then $a-b=t$ and the $\mu_p$-weight ratio is $w_p(x)/w_p(\phi(x))=(p/(1-p))^t$. Summing over $\mathcal{H}_{+t}$ yields
+\[
+\mu_p(\mathcal{H}_{+t})=\left(\frac{p}{1-p}\right)^t\mu_p(\mathcal{H}_{-t})\le \left(\frac{p}{1-p}\right)^t.
+\]
+Every $x$ containing $B=\{0,\ldots,t-1\}$ satisfies $S_x(t)=t$, hence lies in $\mathcal{H}_{+t}$, and these sets have total measure $p^t$. Subtracting $p^t$ gives $\mu_p(\cF^*\setminus B^\uparrow)\le\mu_p(\mathcal{H}_{+t}\setminus B^\uparrow)\le p^t((1-p)^{-t}-1)$.
+\end{proof}
+
+\subsection{Unshifting bootstrap and proof of Theorem~\ref{th:core}}
+\begin{proof}[Proof of Theorem~\ref{th:core}]
+Put $C=6(t+2)$. First fix a rational $p\in(0,\frac{1}{8(t+2)}]$. Call $p$ \emph{light} if $\mu_p(\cF)\le Cp^{t+1}$ and \emph{heavy} otherwise.
+
+Suppose $p$ is heavy. Since $tp\le\frac{t}{8(t+2)}<\frac{1}{8}<\frac{1}{2}$, Bernoulli's inequality $(1-p)^t\ge 1-tp\ge 1/2$ gives
+\[
+(1-p)^{-t}-1=\frac{1-(1-p)^t}{(1-p)^t}\le \frac{tp}{1-tp}\le 2tp.
+\]
+Let $\cF=\cF_0,\cF_1,\ldots,\cF_m=\cF^*$ be a sequence of single left-shifts reaching a fully left-shifted family $\cF^*$. Since $\mu_p(\cF^*)=\mu_p(\cF)>Cp^{t+1}$, Lemma~\ref{lem:shift} implies that $B_m=\{0,\ldots,t-1\}$ satisfies
+\[
+\mu_p(\cF^*_{B_m})=\frac{\mu_p(\cF^*)-\mu_p(\cF^*\setminus B_m^\uparrow)}{p^t}\ge Cp-2tp=(4t+12)p\ge 4(t+2)p.
+\]
+
+We show by backward induction that each $\cF_r$ admits a $t$-element set $B_r$ with $\mu_p((\cF_r)_{B_r})\ge 4(t+2)p$. Suppose $\cG'=S_{i,j}(\cG)$ ($i<j$) has a $t$-set $B$ with $\mu_p(\cG'_B)\ge 4(t+2)p$ and $\mu_p(\cG)=\mu_p(\cG')>Cp^{t+1}$. Let $B_{\rm swap}$ be obtained from $B$ by swapping $i$ and $j$. Pulling back the star $\{A'\in\cG' : B\subseteq A'\}$ through the cardinality-preserving shift bijection shows that every preimage $A\in\cG$ contains either $B$ or $B_{\rm swap}$ (in fact $B$ alone unless $i\in B$ and $j\notin B$). Hence
+\[
+\mu_p(\cG_B)+\mu_p(\cG_{B_{\rm swap}})\ge \mu_p(\cG'_B)\ge 4(t+2)p,
+\]
+so at least one $B^*\in\{B,B_{\rm swap}\}$ has density $d=\mu_p(\cG_{B^*})\ge 2(t+2)p$. Let $k\ge 1$ be the largest integer with $(1-p)^k\ge p$. By maximality, $(1-p)^k<p/(1-p)$. Since $p\le\frac{1}{24}<\frac{3-\sqrt{5}}{2}$, we have $(p/(1-p))^2\le p$. By Bernoulli's inequality $1-d\le 1-2(t+2)p\le (1-p)^{2(t+2)}$, so
+\[
+(1-d)^k\le \bigl((1-p)^k\bigr)^{2(t+2)}<\left(\frac{p}{1-p}\right)^{2(t+2)}\le p^{t+2}.
+\]
+Applying Lemma~\ref{lem:cross} with $u=p\le(1-p)^k$ bounds the total missing mass of $\cG$ outside $B^*$ by $(1-d)^k<p^{t+2}$. Subtracting from $\mu_p(\cG)>Cp^{t+1}$ and dividing by $p^t$ restores
+\[
+\mu_p(\cG_{B^*})>Cp-p^2=\bigl(6(t+2)-p\bigr)p\ge 4(t+2)p.
+\]
+Inducting back to $r=0$ yields a $t$-set $B_0\subseteq V$ with $\mu_p(\cF_{B_0})\ge 4(t+2)p$ and $\mu_p(\{X\in\cF : B_0\not\subseteq X\})<p^{t+2}\le Cp^{t+1}$.
+
+Finally, we show that a single core works simultaneously for all $p\in(0,\frac{1}{8(t+2)}]$. If no $p$ in the interval is heavy, take $J=\varnothing$. Otherwise suppose two distinct $t$-sets $B,D$ satisfy $\mu_{p_1}(\cF_B)\ge 4(t+2)p_1$ and $\mu_{p_2}(\cF_D)\ge 4(t+2)p_2$ at two (possibly distinct) heavy biases $p_1,p_2\le\frac{1}{8(t+2)}$. Consider the isolated section
+\[
+\cG_1=\{A\subseteq V\setminus(B\cup D) : B\cup A\in\cF\}
+\]
+and analogously $\cG_2$ for $D$. In $\cF_B$, forbidding the $|D\setminus B|\le t$ elements of $D\setminus B$ removes at most $tp_1$ of the $\mu_{p_1}$-mass before renormalization, so $\mu_{p_1}(\cG_1)\ge \mu_{p_1}(\cF_B)-tp_1\ge 2p_1$, and similarly $\mu_{p_2}(\cG_2)\ge 2p_2$. Because $|B\cap D|<t$, the upsets $\cG_1$ and $\cG_2$ are cross-intersecting on $V\setminus(B\cup D)$.
+
+We claim that any upset $\cG$ with $\mu_p(\cG)\ge 2p$ (where $p\le\frac{1}{8(t+2)}\le\frac{1}{24}$) satisfies $\mu_{1/2}(\cG)>1/2$. Choose the largest $\ell$ with $(1-p)^\ell\ge 1/2$, so $(1-p)^\ell<\frac{1}{2(1-p)}$. The union of $\ell$ independent $\mu_p$-random sets has bias $1-(1-p)^\ell\le 1/2$, and fails to belong to $\cG$ only if all $\ell$ inputs miss $\cG$. Thus
+\[
+1-\mu_{1/2}(\cG)\le (1-2p)^\ell\le (1-p)^{2\ell}<\frac{1}{4(1-p)^2}<\frac{1}{2},
+\]
+using $(1-p)^2\ge (23/24)^2>1/2$. Hence $\mu_{1/2}(\cG_1)>1/2$ and $\mu_{1/2}(\cG_2)>1/2$, contradicting Lemma~\ref{lem:cross} at $p=1/2$ ($\mu_{1/2}(\cG_1)+\mu_{1/2}(\cG_2)\le 1$). Therefore all heavy biases share the same $t$-element core $J=B_0$. At every light bias $p$, the total mass bound $\mu_p(\cF)\le Cp^{t+1}$ already bounds the missing mass outside $J$.
+\end{proof}
+
+\section{From biased cores to strong colorings}
+Let $\cH$ be a finite $t$-intersecting hypergraph on $V$, and let $\cF=\{X\subseteq V : \exists e\in\cH,\,e\subseteq X\}$ be the $t$-intersecting upset generated by $\cH$.
+
+\begin{lemma}[Finite palette reduction]\label{lem:palette}
+Let $J\subseteq V$ satisfy $|J|\le t$, let $K\ge t$ be an integer, and let $\mathcal{P}_J=\{A\subseteq V\setminus J : \exists S\subsetneq J,\ |S|<t,\ S\cup A\in\cF\}$ be the union of proper sections (viewed as an upset on $V$ independent of $J$). If
+\[
+\binom{K}{t}\mu_{t/K}(\mathcal{P}_J)<1,
+\]
+then $\cH$ admits a $(t+1)$-strong $(t+K)$-coloring.
+\end{lemma}
+\begin{proof}
+Assign the vertices of $J$ distinct private colors in $\{0,\ldots,t-1\}$. Let $g:V\to\{0,\ldots,K-1\}$ range uniformly over all $K^n$ colorings of $V$ with $K$ fresh colors, and define $c_g(v)$ to be the private color of $v$ when $v\in J$, and $t+g(v)$ when $v\notin J$. Any edge $e\subseteq J$ is rainbow under $c_g$. Any edge $e\not\subseteq J$ with $|e\cap J|\ge t$ receives at least $t$ private colors in $J$ plus at least one fresh color outside $J$. Thus an edge $e\in\cH$ can fail to be $(t+1)$-strong under $c_g$ only if $s=|e\cap J|<t$ and $e\setminus J$ uses at most $t-s\le t$ fresh colors, so $g(e\setminus J)$ is contained in some $t$-element palette $P\in\binom{[K]}{t}$. For each fixed $P\in\binom{[K]}{t}$, the set $g^{-1}(P)$ has distribution $\mu_{t/K}$, and the failure event implies $g^{-1}(P)\in\mathcal{P}_J$. Summing the counts of failing functions $g$ over all $\binom{K}{t}$ palettes gives strictly fewer than $K^n$ bad colorings, so at least one $g$ produces a valid $(t+1)$-strong $(t+K)$-coloring.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{th:exp}]
+Put $N=12t(t+2)t^t$ and $K=\lceil N/t!\rceil+1$, so that $K\cdot t!>N$ and $t+K=t+1+\lceil N/t!\rceil$. Since $t!\le t^t$, we have $K>12t(t+2)\ge 8(t+2)t$, so $p=t/K$ lies in $(0,\frac{1}{8(t+2)}]$. By the heavy/light split in Theorem~\ref{th:core}:
+\begin{itemize}
+\item If $\mu_p(\cF)\le 6(t+2)p^{t+1}$, take $J=\varnothing$, so $\mathcal{P}_\varnothing=\cF$ and $\mu_p(\mathcal{P}_\varnothing)\le 6(t+2)p^{t+1}$.
+\item If $\mu_p(\cF)>6(t+2)p^{t+1}$, the proof of Theorem~\ref{th:core} provides a $t$-set $J$ whose missing mass is controlled via Lemma~\ref{lem:cross} by $\mu_p(\mathcal{P}_J)\le (1-d)^k<p^{t+2}\le 6(t+2)p^{t+1}$.
+\end{itemize}
+In both cases, using $\binom{K}{t}\le K^t/t!$, we obtain
+\[
+\binom{K}{t}\mu_p(\mathcal{P}_J)\le \frac{K^t}{t!}\cdot 6(t+2)\left(\frac{t}{K}\right)^{t+1}=\frac{6(t+2)t^{t+1}}{t!\,K}<\frac{N}{t!\,K}<1.
+\]
+Lemma~\ref{lem:palette} therefore yields a $(t+1)$-strong $(t+K)$-coloring. Finally, induction on $(m,k)$ proves $\prod_{j=1}^k(m+j)\le k!\,2^{m+k}$, whence $t^t\le\prod_{j=1}^t(t+j)\le t!\,4^t$ and $t+K\le t+1+12t(t+2)4^t$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{th:91}]
+Let $t=3$ and $p=3/91$. Notice $\binom{91}{3}=121485$. If $\binom{91}{3}\mu_p(\cF)<1$, Lemma~\ref{lem:palette} with $J=\varnothing$ and $K=91$ (without adding private colors, since $J$ is empty) directly gives a $4$-strong $91$-coloring.
+
+Suppose now that $\mu_p(\cF)\ge 1/121485$. Define the exact rational constants
+\[
+a=\frac{1}{121485\,p^3}=\frac{91^3}{27\cdot 121485},\qquad
+b=\frac{1239}{10000},\qquad
+x=\frac{47}{1000},\qquad
+d=\frac{1164}{10000}.
+\]
+Exact rational arithmetic (verified in the Lean kernel in \id{bootstrap_91_arithmetic} and independently in \id{scripts/biased_core_audit.py}) checks the eight inequalities:
+\begin{align*}
+(1-p)^{101}&\ge p, & a-\bigl((1-p)^{-3}-1\bigr)&\ge b, & \frac{b-p}{2(1-p)}&\ge x,\\
+b-(1-p)(1-x)^{101}&\ge d, & (1-d)^{101}&<(a-b)p^3, & (1-p)^{100}&\ge\frac{3}{88},\\
+\binom{91}{3}(1-d)^{100}&<1, & \binom{88}{3}&\le\binom{91}{3}.
+\end{align*}
+By Lemma~\ref{lem:shift} and the second inequality, the fully shifted family $\cF^*$ satisfies $\mu_p(\cF^*_{\{0,1,2\}})\ge b$. We sharpen the unshift step of Theorem~\ref{th:core}. Suppose $\cG'=S_{i,j}(\cG)$ ($i<j$) has a $3$-set $B$ with $\mu_p(\cG'_B)\ge b$ and $\mu_p(\cG)\ge a p^3$. If $\{i,j\}\subseteq B$, $\{i,j\}\cap B=\varnothing$, or $j\in B\setminus\{i\}$, then $\mu_p(\cG_B)\ge \mu_p(\cG'_B)\ge b$ immediately. In the remaining case $i\in B$ and $j\notin B$, write $B=\{u,v,i\}$, $B_{\rm swap}=\{u,v,j\}$, and $W=V\setminus\{u,v,i,j\}$. Let $X,Y,Z\subseteq 2^W$ be the sections of $\cG$ containing $\{u,v,i\}$ only, $\{u,v,j\}$ only, and $\{u,v,i,j\}$, with $\mu_p$-measures $x_0,y_0,z$. Then in $\cG'$,
+\[
+b\le \mu_p(\cG'_B)=(1-p)\mu_p(X\cup Y)+pz\le (1-p)(x_0+y_0)+p,
+\]
+so $\max(x_0,y_0)\ge \frac{b-p}{2(1-p)}\ge x$. Because $X$ and $Y$ share only the two vertices $u,v$ outside $W$, they are cross-intersecting upsets on $W$. Lemma~\ref{lem:cross} with $k=101$ gives $\min(x_0,y_0)\le (1-x)^{101}$. Therefore the better of $B,B_{\rm swap}$ in $\cG$ has density
+\[
+\max\bigl(\mu_p(\cG_B),\mu_p(\cG_{B_{\rm swap}})\bigr)=(1-p)\max(x_0,y_0)+pz\ge b-(1-p)\min(x_0,y_0)\ge d.
+\]
+Denote this better center by $B^*$. Applying Lemma~\ref{lem:cross} again with $k=101$ bounds the missing mass of $\cG$ outside $B^*$ by $(1-d)^{101}<(a-b)p^3$. Subtracting from $\mu_p(\cG)\ge a p^3$ and dividing by $p^3$ restores $\mu_p(\cG_{B^*})\ge b$.
+
+Inducting back to the original family $\cF$ yields a $3$-set $J$ with $\mu_p(\cF_J)\ge b\ge d$. Since $3/88\le(1-p)^{100}$, Lemma~\ref{lem:cross} gives $\mu_{3/88}(\mathcal{P}_J)\le (1-d)^{100}$, hence
+\[
+\binom{88}{3}\mu_{3/88}(\mathcal{P}_J)\le \binom{91}{3}(1-d)^{100}<1.
+\]
+Lemma~\ref{lem:palette} with $|J|=3$ and $K=88$ produces a $4$-strong $(3+88)$-coloring.
+\end{proof}
+
+\section{Ordered transversal deletion and structural bounds}
+\begin{proof}[Proof of Theorem~\ref{th:struct}]
+Let $T=(v_0,\ldots,v_{m-1})$ be a duplicate-free $j$-transversal of a $t$-intersecting hypergraph $\cH$ ($1\le j\le t$). For each edge $e\in\cH$, let $P(e)$ consist of the first $j$ vertices of $e\cap T$ in the order of $T$, and let $R(e)=e\setminus P(e)$. Consider any two edges $e,f\in\cH$. Without loss of generality, the last vertex of $P(f)$ appears in $T$ at or after the last vertex of $P(e)$. Any common vertex $w\in (e\cap f)\setminus(R(e)\cap R(f))$ lies in $P(e)\cup P(f)\subseteq T$. If $w\in P(e)$, then $w\in f\cap T$ and $w$ precedes or equals the last vertex of $P(f)$ in the order of $T$; because $P(f)$ is an initial segment of $f\cap T$, we have $w\in P(f)$. Thus $(e\cap f)\setminus(R(e)\cap R(f))\subseteq P(f)$, which has size $j$, so $|R(e)\cap R(f)|\ge t-j$.
+
+Color the $(t-j)$-intersecting residual family $\{R(e) : e\in\cH\}$ with $U$ colors so that every $R(e)$ sees at least $\min(t-j+1,|R(e)|)$ colors. Now recolor each $v_r\in T$ with its own dedicated fresh color $c_{\rm new}(v_r)=r$, keeping the original coloring shifted by $m$ on $V\setminus T$. Recoloring any subset of $R(e)\cap T$ to globally unique colors preserves or increases the number of distinct colors on $R(e)$, while $P(e)\subseteq T$ contributes $j$ additional distinct colors disjoint from $R(e)$. Hence every $e\in\cH$ receives at least
+\[
+j+\min(t-j+1,|e|-j)=\min(t+1,|e|)
+\]
+distinct colors, proving $\chi_{t+1}(\cH)\le |T|+\chi(t-j,t-j+1)$.
+
+For $t=3$ and $j=1$, substituting Colucci and Gy\'arf\'as's bound $\chi(2,3)\le 5$~\cite{CG} yields $\tau_1(\cH)\le 1\implies \chi_4(\cH)\le 6$ and $\tau_1(\cH)\le 2\implies \chi_4(\cH)\le 7$. For completeness, our Lean library formalizes $\chi(2,3)\le 5$ directly in \id{chi_two_three_le_five}: after disposing of edges of size at most $4$ via \id{transversal_colorable} and passing to inclusion-minimal edges, either every triple shares a vertex (reducing to a $1$-intersecting trace family on a minimal edge, $3$-colored by \id{chi_one_two_le_three}, split if needed, plus one exterior color) or we choose a triple $A,B,C$ with $A\cap B\cap C=\varnothing$ minimizing $|A\cup B\cup C|$ and maximizing the number of nonempty private parts, color the six Venn regions as in~\cite{CG}, and extend to the exterior sequentially in the three-private-part case and constantly in the remaining three cases.
+
+For the triple-intersection assertion, suppose $S\in\cH$ is inclusion-minimal and $|S\cap e\cap f|\ge 2$ for all $e,f\in\cH$. If $|S|=3$, then $S$ is a $3$-point $3$-transversal and $4\le 6$ colors suffice. Otherwise $|S|\ge 4$, and the trace family $\{e\cap S : e\in\cH\}$ is $2$-intersecting with all traces of size at least $3$. Apply $\chi(2,3)\le 5$ on $S$. If $S$ sees only three of the five colors, pick a vertex of $S$ sharing its color with another vertex of $S$ and recolor it to one of the two unused colors in $\{0,\ldots,4\}$; this raises $S$ to four colors without reducing any trace. Assign color $5$ to $V\setminus S$. Every edge $e$ with $e\not\subseteq S$ gets at least three colors in $S$ plus color $5$, and every $e\subseteq S$ equals $S$ by minimality.
+
+Finally, suppose $T$ is a $2$-transversal of $\cH$ with $|T|\le 5$. If some edge has size at most $6$, then \id{small_edge} gives a $7$-coloring. Otherwise every edge has size at least $7$. Give the vertices of $T$ distinct colors in $\{0,\ldots,4\}$ and reserve colors $5$ (red) and $6$ (blue). Call an edge $e\in\cH$ a \emph{$2$-trace edge} if $|e\cap T|=2$. If no $2$-trace edge exists, color $V\setminus T$ red; every edge meeting $T$ in $3$ points has an exterior point and gets red, while edges meeting $T$ in at least $4$ points are already satisfied inside $T$. Otherwise select a $2$-trace edge minimizing $|e\setminus T|$, put $E=e\setminus T$ (note $|E|\ge 5$), choose $x\in E$, color $E\setminus\{x\}$ red, and color $V\setminus(T\cup E)$ blue.
+\begin{itemize}
+\item If two $2$-trace edges with exterior part $E$ have distinct traces $S_1\neq S_2\subseteq T$, color $x$ blue. Any $2$-trace edge $f=S_f\cup F$ hits red: if $F\cap(E\setminus\{x\})=\varnothing$, then $|F\cap E|\le 1$, so $3$-intersection with $S_1\cup E$ and $S_2\cup E$ forces $S_f=S_1$ and $S_f=S_2$, a contradiction. Moreover $f$ hits blue (at $x$ if $F=E$, and outside $E$ by minimality of $|E|$ if $F\neq E$).
+\item If all $2$-trace edges with exterior part $E$ share a unique trace $S\subseteq T$, pick a color $\gamma\in\{0,\ldots,4\}$ absent from $S$ (available since $|S|=2<5$) and assign color $\gamma$ to $x$. Every $2$-trace edge with $F=E$ sees $S$, red (on $E\setminus\{x\}\neq\varnothing$), and $\gamma$. Any $2$-trace edge $f=S_f\cup F$ with $F\neq E$ hits blue outside $E$; if it misses red, then $F\cap E\subseteq\{x\}$, so $3$-intersection with $S\cup E$ forces $|S_f\cap S|=2$ (hence $S_f=S$) and $x\in F$, giving $f$ the two colors of $S$, blue, and $\gamma$.
+\end{itemize}
+Every $3$-trace edge has at least $4$ exterior points, at most one of which is $x$, so it hits red or blue and receives four colors. Every edge meeting $T$ in at least $4$ points already receives four colors in $T$.
+\end{proof}
+
+\section{Multi-anchor certificates for rank ten and \texorpdfstring{$n\le 23$}{n <= 23}}
+To prove Theorem~\ref{th:seven}, we generalize the two-edge local template mechanism of \id{Core.lean} (which previously yielded rank $\le 8$ and $n\le 19$) to finite decision trees of up to four anchor edges.
+
+First handle edges of size at most $6$ via \id{small_edge}, and then restrict to the sub-antichain of inclusion-minimal edges; because every minimal edge has size at least $7$, any $4$-strong $7$-coloring of the minimal edges extends to the full hypergraph. Suppose for contradiction that no $4$-strong $7$-coloring exists, and let $m\ge 7$ be the minimum edge size.
+
+A node of a certificate tree records a canonical tuple of already-placed anchor edges $A_1,\ldots,A_r$ inside a finite slot domain $\{0,\ldots,L-1\}$ together with a $7$-coloring word $w\in\{0,\ldots,6\}^L$ (and, for unbounded-$n$ certificates, a fixed exterior color $6$ assigned to all vertices outside the $L$ slots). The soundness verification at a node checks all $\binom{7}{3}=35$ three-color palettes $P$:
+\begin{enumerate}
+\item Every anchor $A_i$ sees at least four distinct colors under $w$. If $|A_i\cap w^{-1}(P)|\le 2$ for some anchor $A_i$, then $3$-intersection rules out any bad edge covered by $P$.
+\item For unbounded-$n$ nodes, every palette $P$ containing the exterior color $6$ is eliminated by Step~1; thus any surviving bad edge lies entirely inside the $L$ slots, where the vertex-to-slot map is injective.
+\item Among subsets $E\subseteq w^{-1}(P)$ satisfying $m\le |E|\le R$ (where $R$ is the active rank cap, or $L$ in the $23$-slot setting), $|E\cap A_i|\ge 3$, antichain incompatibility $E\not\subseteq A_i$ and $A_i\not\subseteq E$, and not matching any previously closed pair parameters $(|E\cap A_i|,\max(|E|,|A_i|))$ when $\min(|E|,|A_i|)=m$, every surviving candidate $E$ must appear as a child anchor in the tree.
+\end{enumerate}
+
+The Lean certificate checker \id{anchor_tree_sound} verifies the expanded slot-level trees directly inside the kernel using \id{decide +kernel} (without trusting any external Python search). In addition, \id{cell_bijection_of_same_signature} proves the general re-indexing lemma that two duplicate-free sets with equal counts in every anchor Venn cell admit an explicit cell-preserving bijection, matching the quotient compression used during certificate discovery in \id{scripts/seven_certificate_replay.py}.
+
+\paragraph{Rank at most ten and short subedges.}
+For $m\in\{7,8,9\}$, if no edge meets a shortest edge $A$ in $r\in[3,m-4]$ vertices, deleting $m-6$ arbitrary vertices of $A$ leaves a $6$-point $3$-transversal. Otherwise a second anchor $B$ satisfies $3\le |A\cap B|\le m-4$ and $m\le |B|\le 10$, and the certificate table closes every $(m,r,|B|)$ case (using a third anchor for $(9,3,9)$ and $(9,3,10)$). For $m=10$, the minimal family is $10$-uniform. The certificate tree closes overlaps $r=3,4$ (each requiring a third anchor, with $(10,4,10)$ valid without rank cap and $(10,3,10)$ using rank $\le 10$, while $(10,5,10)$ closes directly in one step). If every pair of $10$-edges meets in at least $5$ vertices, pick one edge $A$, partition $A$ into six color classes of sizes $(2,2,2,2,1,1)$, and assign color $6$ outside $A$: every edge $e\neq A$ leaves $A$, hits $A$ in at least $5$ points (hence at least three inner colors), and picks up color $6$. Lifting from the sub-family of edges of size at most $10$ proves Theorem~\ref{th:seven}(1).
+
+\paragraph{At most $23$ vertices.}
+Pad isolated vertices to $23$ slots. If $m\ge 12$, partition the $23$ slots into seven color classes of sizes $(4,4,3,3,3,3,3)$; any three colors cover at most $11<m$ vertices. For $m\in\{7,8,9,10,11\}$, five explicit root colorings on $23$ slots reduce every bad edge either to an unbounded-$n$ closed pair $(m,r,k)$ (without rank restriction) or to one of five finite-slot anchor trees of depth at most $4$ (for $m=9,10,11$). No rank assumption is imposed anywhere in the $23$-vertex proof, establishing Theorem~\ref{th:seven}(2).
+
+Combining Theorems~\ref{th:struct} and~\ref{th:seven} with the $6$-point $3$-transversal reduction \id{transversal_colorable} immediately yields Corollary~\ref{cor:frontier}.
+
+\section{Auxiliary computational searches and open frontier}
+Independent of the Lean library, we ran deterministic Python and OR-Tools CP-SAT~\texttt{9.15.6755} audits (provided in \id{scripts/}) to map both local proof obstructions and potential counterexamples:
+\begin{itemize}
+\item \textbf{Exhaustive cyclic orbit exclusion (\id{scripts/search.py}).} For every $10\le n\le 35$, all $\mathbb{Z}_n$-invariant $3$-intersecting unions of orbits of edge sizes $7,8,9$ (arbitrary mixed unions) are proved $4$-strong $7$-colorable by exact CEGAR separation (infeasible master model).
+\item \textbf{Single-step $9/3/9$ impossibility (\id{scripts/pair_exterior_sprint.py}).} Exhausting all $3\binom{12}{6}^2=2{,}561{,}328$ seven-color interior histograms for two $9$-edges intersecting in $3$ vertices yields zero static exterior-color certificates and zero two-color split-exterior certificates; this explains why a third anchor edge was needed in Section~5.
+\item \textbf{Minimal-union triple obstructions (\id{scripts/trace_venn_sprint.py}).} Explicit $3$-intersecting antichains show that minimizing $|A\cap B\cap C|\in\{0,1\}$ and then minimizing $|A\cup B\cup C|$ does not prevent a fourth edge from meeting only three of the Venn regions.
+\item \textbf{Mixed-size searches in the open gap.} Using \id{scripts/targeted_sprint.py} and \id{scripts/mixed_gap_audit.py} across $22\le n\le 36$, we generated $17$ non-cyclic mixed-size $3$-intersecting antichains (seeded from Fano, Johnson, Kneser, and binary affine hyperplanes and augmented with adversarial bad edges) satisfying the transversal lower bounds $\tau_1\ge 3$, $\tau_2\ge 6$, $\tau_3\ge 7$ (with one affine instance at $n=32$ having $\tau_2<6$). Every instance admitted an independently edge-verified $4$-strong $7$-coloring.
+\end{itemize}
+The exact conjecture $\chi(3,4)=7$ and the question of whether $\chi(t,t+1)$ grows polynomially or linearly in $t$ remain open.
+
+\section{Lean 4 formalization}
+The standalone Lean package uses Lean~4.36.0 and its bundled \texttt{Std} library, with zero external dependencies and zero custom axioms. All seven modules share the namespace \texttt{HypergraphColoring}. In \texttt{Core}, the structure \id{Hypergraph n} models an extensional family of duplicate-free lists on \id{Fin n}, the predicate \id{IsTIntersecting} requires $|e\cap f|\ge t$ for all $e,f$ including $e=f$, and \id{IsCStrongColoring} encodes the $\min(r,|e|)$ color lower bound via covering palettes (proved equivalent to color-image cardinality in \id{palette_iff_image}). Table~\ref{tab:lean} records the correspondence between the main theorems and Lean declarations.
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{.29\linewidth}>{\raggedright\arraybackslash}p{.67\linewidth}@{}}
+\caption{Correspondence between mathematical results and Lean~4 declarations.}\label{tab:lean}\\
+\toprule Module and result & Declaration in \texttt{HypergraphColoring}\\\midrule\endfirsthead
+\toprule Module and result & Declaration\\\midrule\endhead
+Core: definitions, lower bound & \id{set_family_iff}, \id{palette_iff_image}, \id{transversal_colorable}, \id{binom96_intersecting}, \id{binom_9_6_not_6_colorable}, \id{chi_one_two_le_three}\\
+FiniteBias: rational weights and coupling & \id{weight_sum}, \id{section_decomposition}, \id{bias_mono}, \id{complement_coupling}, \id{intersection_product_bound}, \id{union_product_bound}, \id{exists_good_coloring_of_bad_sum_lt}\\
+Shifting: Lemma~\ref{lem:shift} & \id{shift_preserves_weight}, \id{shift_preserves_upset}, \id{shift_preserves_t_intersection}, \id{exists_fully_shifted}, \id{prefix_excess_ge}, \id{reflect_first_hit}\\
+BiasedCore: Theorem~\ref{th:core} and $p=3/91$ & \id{properSections_cross_full}, \id{small_bias_core}, \id{small_bias_core_simultaneous}, \id{bootstrap_91_arithmetic}, \id{core_3_91}, \id{projection_3_88}\\
+BoundaryColoring: Theorems~\ref{th:exp} and~\ref{th:91} & \id{boundaryColorBound_le_single_exp}, \id{chi_boundary_single_exponential}, \id{chi_three_four_le_91}\\
+StructuralColoring: Theorem~\ref{th:struct} & \id{chi_two_three_le_five}, \id{ordered_transversal_bound}, \id{common_vertex_six_colorable}, \id{one_cover_two_seven_colorable}, \id{two_cover_five_seven_colorable}, \id{triple_inter_ge_two_six_colorable}\\
+SevenCertificates: Theorem~\ref{th:seven} & \id{cell_bijection_of_same_signature}, \id{rank_at_most_ten}, \id{short_subedges_ten}, \id{at_most_twenty_three}\\\bottomrule
+\end{longtable}}
+
+The root module \texttt{HypergraphColoring.lean} imports all seven submodules. Running \texttt{lake build} followed by \texttt{lake env leanchecker --fresh HypergraphColoring} independently replays and validates the compiled environment. Every public theorem in the package depends only on subsets of \id{propext}, \id{Classical.choice}, and \id{Quot.sound}; there are zero occurrences of \id{sorry}, \id{admit}, \id{axiom}, \id{unsafe}, \id{native_decide}, or \id{Lean.ofReduceBool}.
+
+\paragraph{Reproducing the computational checks.}
+From the repository root, run the following pure-standard-library verification scripts with Python assertions enabled:
+\begin{verbatim}
+python -B scripts/biased_core_audit.py
+python -B scripts/seven_certificate_replay.py
+python -B scripts/trace_venn_sprint.py
+\end{verbatim}
+Additional search scripts in \texttt{scripts/} use NumPy and OR-Tools CP-SAT as documented in the bilingual README. To rebuild the typeset manuscript, run \texttt{make} inside \texttt{paper/}.
+
+\paragraph{Acknowledgments.}
+The author thanks the Lean~4 developers. Mathematical derivation, manuscript preparation, and formalization were AI-assisted.
+
+\begin{thebibliography}{9}
+\bibitem{BWY} E. Blais, A. Weinstein and Y. Yoshida,
+\href{https://doi.org/10.1017/S0963548313000515}{Semi-strong coloring of intersecting hypergraphs},
+\textit{Combin. Probab. Comput.} \textbf{23} (2014), no.~1, 1--7.
+
+\bibitem{Chu} P. N. Chung,
+\href{https://doi.org/10.1016/j.disc.2013.02.007}{On the $c$-strong chromatic number of $t$-intersecting hypergraphs},
+\textit{Discrete Math.} \textbf{313} (2013), no.~10, 1063--1069.
+
+\bibitem{CG} L. Colucci and A. Gy\'arf\'as,
+\href{https://arxiv.org/abs/1307.6944}{Coloring $2$-intersecting hypergraphs},
+\textit{Electron. J. Combin.} \textbf{20} (2013), no.~3, Paper~37, 4~pp.
+
+\bibitem{EKL} D. Ellis, N. Keller and N. Lifshitz,
+\href{https://arxiv.org/abs/1604.02160}{Stability for the Complete Intersection Theorem, and the Forbidden Intersection Problem of Erd\H{o}s and S\'os},
+\textit{J. Eur. Math. Soc.} (2024).
+
+\bibitem{HIKT} K. Hendrey, F. Illingworth, N. Kam\v{c}ev and J. Tan,
+\href{https://arxiv.org/abs/2406.13402}{When $t$-intersecting hypergraphs admit bounded $c$-strong colourings},
+preprint, arXiv:2406.13402, 2024.
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,5 @@
+name = "HypergraphColoring"
+defaultTargets = ["HypergraphColoring"]
+
+[[lean_lib]]
+name = "HypergraphColoring"
